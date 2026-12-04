@@ -187,4 +187,19 @@ class GumballMachineTest {
         assertEquals(State.SOLD_OUT, soldOut.getState());
         assertEquals(0, soldOut.getGumballs());
     }
+
+    // ---------- Part D1: regression test from the checker's shortest counterexample ----------
+    // ExplorerTest (results/checker-bug.txt): new GumballMachine(1) -> insertCoin -> turnCrank
+    // ends in SOLD_OUT with hasCoin=true, violating I3 (hasCoin <=> state == READY).
+
+    @Test
+    void regression_lastGumballSold_coinIsConsumed_I3() {
+        GumballMachine m = new GumballMachine(1);
+        assertTrue(m.insertCoin());
+        assertTrue(m.turnCrank());
+        assertEquals(State.SOLD_OUT, m.getState());
+        assertEquals(0, m.getGumballs());
+        assertEquals(1, m.getDispensed());
+        assertFalse(m.hasCoin(), "I3: hasCoin must be false when state is SOLD_OUT");
+    }
 }
