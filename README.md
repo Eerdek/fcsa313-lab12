@@ -130,3 +130,55 @@ mvn clean test 2>&1 | tee results/mvn-test-B.txt
   (`hasCoin`)-ын төлөв загвартай нийцэж байгаа эсэхийг, мөн I1–I3 инвариант **бүх** төлөвт үнэн
   байгаа эсэхийг баталгаажуулахгүй.
 - Ногоон тест нь "шалгасан зүйл маань зөв" гэсэн үг, "алдаа байхгүй" гэсэн үг биш.
+
+---
+
+## 4. Хэсэг C — Мини bounded model checker
+
+`src/test/java/mn/edu/must/sqat/ExplorerTest.java` нь JUnit тест (`mvn test`-ээр ажилладаг):
+- **Events:** `insertCoin`, `ejectCoin`, `turnCrank`, `refill(2)`.
+- **Эхний бохь:** 0, 1, 3.
+- **Гүн:** 0, 1, …, 5 гэж **өсгөж** хайна (iterative deepening). Тухайн гүний бүх 4^гүн дарааллыг
+  base-4 тоолуураар үүсгэнэ.
+- Дараалал бүрийн эцэст I1, I2, I3-ыг шалгаж зөрчлийг **тоолно**. Хайлтыг зогсоохгүй.
+- Хамгийн эхэнд олдсон зөрчлийг хадгална. Гүн өсөх тул тэр нь **хамгийн богино** сөрөг жишээ болно.
+- Төгсгөлд `assertEquals(4095, total)` (бүх дараалал шалгагдсан) ба `assertEquals(0, violating)`.
+
+```
+mvn test -Dtest=ExplorerTest 2>&1 | tee results/checker-bug.txt
+```
+
+`results/checker-bug.txt`:
+
+```
+depth 0:    3 sequences checked,    0 violating
+depth 1:   12 sequences checked,    0 violating
+depth 2:   48 sequences checked,    1 violating
+depth 3:  192 sequences checked,    7 violating
+depth 4:  768 sequences checked,   35 violating
+depth 5: 3072 sequences checked,  153 violating
+TOTAL sequences checked (depth 0..5, initial gumballs 0/1/3): 4095  (non-empty: 4092)
+TOTAL violating sequences: 196
+SHORTEST counterexample (depth 2): new GumballMachine(1) -> insertCoin -> turnCrank  ==> state=SOLD_OUT hasCoin=true gumballs=0  VIOLATES [I3 hasCoin <=> READY]
+...
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
+```
+
+- **Нийт 4095 дараалал шалгасан.** (4⁰ + 4¹ + … + 4⁵) × 3 = 1365 × 3. Хоосон дарааллыг тоолохгүй бол 4092.
+- **Зөрчилтэй нь 196.**
+- **Хамгийн богино сөрөг жишээ (2 алхам):** `new GumballMachine(1)` → `insertCoin` → `turnCrank`.
+  Үр дүн нь `state = SOLD_OUT`, `hasCoin = true`, `gumballs = 0`. Энэ нь
+  **I3 `hasCoin ⇔ state == READY`**-ийг зөрчинө: машин бохь дууссан ч зоос "дотроо" байгаа гэж үзэж байна.
+
+**Хэсэг B яагаад алдсан бэ?** Хэсэг B-ийн `t08_ready_turnCrank_lastOne_goesToSoldOut` тест **яг энэ
+дарааллыг** (`new(1)` → `insertCoin` → `turnCrank`) гүйцэтгэсэн, шилжилт ч хамрагдсан. Гэвч тестийн
+assert нь зөвхөн очих төлөв (`SOLD_OUT` ✓), буцаах утга (`true` ✓), `gumballs` (0 ✓), `dispensed` (1 ✓)-ийг
+шалгасан. **`hasCoin`-ыг шалгаагүй.** FSM-ийн загварт `hasCoin` нь төлөвийн нэрэнд биш, далд талбарт
+байгаа тул шилжилтийн хамралт түүнийг шалгахыг шаарддаггүй. Шилжилт **гүйцэтгэгдсэн** ч төлөвийн **бүх**
+талбар зөв эсэх шалгагдаагүй. Checker харин I3-ыг дараалал бүрийн эцэст **автоматаар** шалгадаг тул
+2 алхамтай дараалал дээр шууд барьсан.
+
+Зөрчилтэй дарааллын тоо гүн бүрд хурдан өсдөг (1 → 7 → 35 → 153). Учир нь энэ байдал үүссэний дараа
+`refill(2)` нь машиныг IDLE болгосон ч `hasCoin = true` хэвээр үлдэнэ. Нэг алдааны
+**дагавар үр дагавар** олон дараалалд тархсан.
