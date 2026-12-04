@@ -80,3 +80,53 @@ stateDiagram-v2
 - I3 `hasCoin ⇔ state == READY`.
 
 Тиймээс READY-ээс гарах бүх шилжилт `hasCoin=false` хийх ёстой. Үүнийг activity-д тусгасан.
+
+---
+
+## 3. Хэсэг B — Шилжилтийн 100% хамралттай тестүүд
+
+`src/test/java/mn/edu/must/sqat/GumballMachineTest.java`-д шилжилт бүрд **нэг тест** бичсэн.
+Тест бүр гурван хэсэгтэй: эх төлөвт хүргэх богино бэлтгэл (READY бол `new(n)` + `insertCoin()`),
+event-ийн дуудалт, assert. Assert нь очих төлөв, буцаах утга, `gumballs`, `dispensed`-ийг шалгана.
+
+| № | Эх төлөв | Event | Guard | Очих төлөв | Буцаах | Тестийн нэр |
+|---|---|---|---|---|---|---|
+| 0a | [*] | `new GumballMachine(n)` | n > 0 | IDLE | — | `t00a_newPositive_startsIdle` |
+| 0b | [*] | `new GumballMachine(n)` | n == 0 | SOLD_OUT | — | `t00b_newZero_startsSoldOut` |
+| 1 | IDLE | insertCoin | — | READY | true | `t01_idle_insertCoin_goesToReady` |
+| 2 | IDLE | ejectCoin | — | IDLE (үл тоомсорлоно) | false | `t02_idle_ejectCoin_ignored` |
+| 3 | IDLE | turnCrank | — | IDLE (үл тоомсорлоно) | false | `t03_idle_turnCrank_ignored` |
+| 4 | IDLE | refill(n) | n > 0 | IDLE | true | `t04_idle_refill_staysIdle` |
+| 5 | READY | insertCoin | — | READY (илүү зоос буцаана) | false | `t05_ready_insertCoin_ignored` |
+| 6 | READY | ejectCoin | — | IDLE | true | `t06_ready_ejectCoin_goesToIdle` |
+| 7 | READY | turnCrank | gumballs > 1 | IDLE | true | `t07_ready_turnCrank_moreThanOneLeft_goesToIdle` |
+| 8 | READY | turnCrank | gumballs == 1 | SOLD_OUT | true | `t08_ready_turnCrank_lastOne_goesToSoldOut` |
+| 9 | READY | refill(n) | n > 0 | READY | true | `t09_ready_refill_staysReady` |
+| 10 | SOLD_OUT | insertCoin | — | SOLD_OUT (зоос шууд буцаана) | false | `t10_soldOut_insertCoin_rejected` |
+| 11 | SOLD_OUT | ejectCoin | — | SOLD_OUT (үл тоомсорлоно) | false | `t11_soldOut_ejectCoin_ignored` |
+| 12 | SOLD_OUT | turnCrank | — | SOLD_OUT (үл тоомсорлоно) | false | `t12_soldOut_turnCrank_ignored` |
+| 13 | SOLD_OUT | refill(n) | n > 0 | IDLE | true | `t13_soldOut_refill_goesToIdle` |
+| — | дурын | refill(n) | n ≤ 0 | өөрчлөлтгүй | false | `t14_anyState_refillNonPositive_noChange` |
+
+Нэмэлтээр `t00c_newNegative_throws` нь байгуулагчийн `new GumballMachine(-1)` → IllegalArgumentException
+гэдгийг шалгана. Энэ нь шилжилт биш.
+
+```
+mvn clean test 2>&1 | tee results/mvn-test-B.txt
+```
+
+`results/mvn-test-B.txt`: **Tests run: 17, Failures: 0, Errors: 0 — BUILD SUCCESS** (бүгд ногоон).
+Тестүүд: 13 шилжилт + эхлэлийн 2 + refill(n ≤ 0) + сөрөг байгуулагч.
+
+**Энэ юуг баталж байна вэ?**
+- Загварын **13 шилжилт тус бүр + эхлэлийн 2-ыг яг нэг удаа**, тус тусад нь гүйцэтгэсэн
+  (шилжилтийн 100% хамралт).
+- Тест бүр очих төлөв, буцаах утга, үлдэгдлийн өөрчлөлт загвартай таарч байгааг харуулсан.
+
+**Юуг баталж чадахгүй вэ?**
+- Тест бүр **нэг** шилжилтийг цэвэр эхлэл (шинэ машин)-ээс шалгадаг. Тиймээс шилжилтийн **дараалал**
+  (жишээ нь "зоос → бариул → ..."-ийн дараах байдал) шалгагддаггүй.
+- Assert нь зөвхөн дээрх 4 ажиглалтыг харна. Төлөвийн нэрэнд харагддаггүй **далд талбар**
+  (`hasCoin`)-ын төлөв загвартай нийцэж байгаа эсэхийг, мөн I1–I3 инвариант **бүх** төлөвт үнэн
+  байгаа эсэхийг баталгаажуулахгүй.
+- Ногоон тест нь "шалгасан зүйл маань зөв" гэсэн үг, "алдаа байхгүй" гэсэн үг биш.
