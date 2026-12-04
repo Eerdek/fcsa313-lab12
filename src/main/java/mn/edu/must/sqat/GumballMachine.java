@@ -64,6 +64,7 @@ public class GumballMachine {
             hasCoin = false;
             state = State.IDLE;
         } else {
+            hasCoin = false;   // the coin is consumed by the last sale too (I3: SOLD_OUT => !hasCoin)
             state = State.SOLD_OUT;
         }
         return true;
